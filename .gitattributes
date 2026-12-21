@@ -1,0 +1,13 @@
+# Store text as LF, including YAML and scripts used by Linux CI.
+* text=auto eol=lf
+
+# Visual Studio solution files use CRLF in the working tree.
+*.sln text eol=crlf
+
+# Keep image bytes intact.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
