@@ -1,6 +1,6 @@
 ﻿# Быстрый старт в Visual Studio 2022
 
-## Запуск
+## API Mode
 
 Нужны Visual Studio 2022 с рабочей нагрузкой «ASP.NET и разработка веб-приложений», .NET SDK 8, Node.js 22 LTS (от 22.12) с npm и браузер.
 
@@ -32,6 +32,24 @@ Invoke-RestMethod -Method Get -Uri 'http://127.0.0.1:5080/api/tasks'
 ```
 
 Чтобы остановить Frontend, нажмите **Ctrl+C** в его терминале. Чтобы остановить Backend, нажмите **Shift+F5** в Visual Studio.
+
+## Demo Mode
+
+Откройте [демо на GitHub Pages](https://alex725-2.github.io/TaskFlow/) или запустите его локально. Для локального демо нужны Node.js с npm и браузер. Команды выполняются из корня проекта.
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run dev -- --mode demo
+```
+
+Откройте [http://127.0.0.1:5173/TaskFlow/](http://127.0.0.1:5173/TaskFlow/). Для проверки production-сборки выполните:
+
+```powershell
+npm.cmd --prefix frontend run build:demo
+npm.cmd --prefix frontend run preview -- --mode demo
+```
+
+Откройте [http://127.0.0.1:4173/TaskFlow/](http://127.0.0.1:4173/TaskFlow/). Данные сохраняются отдельно для каждого профиля браузера и адреса. Кнопка «Восстановить демоданные» после подтверждения заменяет текущую доску стартовым набором.
 
 ## SQLite
 
@@ -76,6 +94,8 @@ npm.cmd --prefix frontend test
 | Backend | `src/TaskFlow.Api/appsettings.json` | Штатный адрес прослушивания и логирование |
 | Frontend | `frontend/src/App.tsx` | Доска, фильтры, статистика и форма задачи |
 | Frontend | `frontend/src/tasks.ts` | Типы задач и клиент HTTP API |
+| Frontend | `frontend/src/taskRepository.ts` | Общий интерфейс доступа к задачам и выбор режима |
+| Frontend | `frontend/src/localStorageTaskRepository.ts` | Хранение задач демо в браузере |
 | Frontend | `frontend/src/styles.css` | Внешний вид и адаптивность |
 | Frontend | `frontend/vite.config.ts` | Локальный сервер, прокси и настройка Vitest |
 | Database | `src/TaskFlow.Api/Data/TaskFlowDbContext.cs` | Отображение модели на SQLite и настройка токена версии |

@@ -31,3 +31,31 @@ npm.cmd --prefix frontend test
 
 - dotnet test tests/TaskFlow.Api.Tests --no-restore -c Release — 12 пройдено, 0 непройдено, 0 пропущено. Добавлен отдельный сценарий, в котором первым действием другой вкладки было удаление. VSTest использовал резервный временный каталог для артефактов и завершился с кодом 0.
 - npm.cmd --prefix frontend test — 5 пройдено, 0 непройдено, 0 пропущено. После исправлений CR-01 и CR-02 проверки черновика и обоих вариантов фокуса прошли.
+
+## Функциональное испытание №3
+
+| Область | Проверки |
+|---|---|
+| Vitest | Первоначальные 18 задач, CRUD и перенос, повторная загрузка, пустая доска, восстановление, повреждение, блокировка, квота и устаревшие версии |
+| Playwright в Demo Mode | Сборка под `/TaskFlow/` при остановленном Backend, работа интерфейса и отсутствие API-запросов |
+| Playwright в API Mode | Сборка API Mode при запущенном Backend с изолированной SQLite, запросы к API и отсутствие элементов демо |
+| GitHub Actions | Успех проверок .NET и Frontend перед публикацией. После публикации проверить загрузку ресурсов и сетевые запросы по адресу GitHub Pages |
+
+Для сборки и запуска демо в Windows PowerShell используйте:
+
+```powershell
+npm.cmd --prefix frontend run build:demo
+npm.cmd --prefix frontend run preview -- --mode demo
+```
+
+Для браузерного сценария нужен Playwright с Chromium. Если Playwright установлен отдельно, задайте `TASKFLOW_PLAYWRIGHT_MODULE` с путём к модулю. Для установленного браузера задайте `TASKFLOW_BROWSER_PATH` с путём к его исполняемому файлу.
+
+```powershell
+node frontend/e2e/modes.cjs demo http://127.0.0.1:4173/TaskFlow/
+```
+
+После прогона демо остановите preview и пересоберите API Mode через `npm.cmd --prefix frontend run build`. Запустите Backend с временным абсолютным `Data Source` через `ConnectionStrings__TaskFlow`. Запустите `npm.cmd --prefix frontend run preview` и проверьте связку:
+
+```powershell
+node frontend/e2e/modes.cjs api http://127.0.0.1:4173/
+```
