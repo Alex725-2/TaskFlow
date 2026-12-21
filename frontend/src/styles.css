@@ -130,3 +130,23 @@ fieldset textarea { resize: vertical }
 @media (max-width: 370px) {
   .form-grid, .metadata dl { grid-template-columns: 1fr }
 }
+.demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-bottom: 1rem;
+  font-size: .875rem;
+}
+
+.demo-controls strong {
+  padding: .3rem .6rem;
+  border-radius: .4rem;
+  color: #49359f;
+  background: #ede9fc;
+}
+
+.demo-controls a {
+  color: #49359f;
+  text-decoration: underline;
+}

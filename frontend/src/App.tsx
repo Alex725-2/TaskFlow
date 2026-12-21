@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
 import { AlertCircle, CalendarDays, CheckCheck, CircleCheck, Layers3, LayoutGrid, Plus, Search, Target, Trash2, X } from 'lucide-react'
-import { api, ApiError, date, emptyDraft, priorities, priorityKeys, statuses, statusKeys, timestamp } from './tasks'
+import { ApiError, date, emptyDraft, priorities, priorityKeys, statuses, statusKeys, timestamp } from './tasks'
+import { demoRepository, isDemoMode, taskRepository } from './taskRepository'
+import { DemoDueDateError, DemoStorageError } from './localStorageTaskRepository'
 import type { Draft, Priority, Status, Task } from './tasks'
 
 interface Editor {
@@ -34,7 +36,7 @@ const messages = {
 export default function App() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<Status | ''>('')
@@ -71,15 +73,22 @@ export default function App() {
     return () => document.removeEventListener('focusin', stopFocusRestore)
   }, [])
 
-  async function load() {
+  async function load(background = false) {
     const id = ++requestId.current
-    setLoading(true)
-    setLoadError(false)
+    if (!background) {
+      setLoading(true)
+      setLoadError('')
+    }
     try {
-      const result = await api.list()
-      if (id === requestId.current) setTasks(result)
-    } catch {
-      if (id === requestId.current) setLoadError(true)
+      const result = await taskRepository.list()
+      if (id === requestId.current) {
+        setTasks(result)
+        setLoadError('')
+      }
+    } catch (error) {
+      if (id === requestId.current) {
+        setLoadError(error instanceof DemoStorageError ? error.message : 'Не удалось загрузить задачи.')
+      }
     } finally {
       if (id === requestId.current) setLoading(false)
     }
@@ -87,7 +96,11 @@ export default function App() {
 
   useEffect(() => {
     void load()
-    return () => { requestId.current += 1 }
+    const unsubscribe = demoRepository?.subscribe(() => { void load(true) })
+    return () => {
+      requestId.current += 1
+      unsubscribe?.()
+    }
   }, [])
 
   const dialogOpen = Boolean(editor)
@@ -118,10 +131,12 @@ export default function App() {
     setNotice('')
     try {
       await action()
+      if (demoRepository) await load(true)
     } catch (error) {
       const conflict = error instanceof ApiError && error.status === 409
       const missing = error instanceof ApiError && error.status === 404
-      const message = conflict ? messages.conflict : missing ? messages.missing : messages.failure
+      const message = conflict ? messages.conflict : missing ? messages.missing
+        : error instanceof DemoStorageError || error instanceof DemoDueDateError ? error.message : messages.failure
       if (inEditor) {
         setEditor(current => current && { ...current, stale: conflict || missing, error: message })
       } else {
@@ -137,7 +152,7 @@ export default function App() {
     if (task.status === next || pending || loading) return
     moveFocus.current = source && document.activeElement === source ? { id: task.id, source } : null
     void change(async () => {
-      const saved = await api.move(task, next)
+      const saved = await taskRepository.move(task, next)
       setTasks(previous => previous.map(item => item.id === saved.id ? saved : item))
       setNotice('Статус задачи обновлён.')
     })
@@ -178,11 +193,11 @@ export default function App() {
     }
     void change(async () => {
       if (task && deleting) {
-        await api.remove(task)
+        await taskRepository.remove(task)
         setTasks(previous => previous.filter(item => item.id !== task.id))
         setNotice('Задача удалена.')
       } else {
-        const saved = task ? await api.edit(task, draft) : await api.create(draft)
+        const saved = task ? await taskRepository.edit(task, draft) : await taskRepository.create(draft)
         setTasks(previous => task
           ? previous.map(item => item.id === saved.id ? saved : item)
           : [saved, ...previous])
@@ -190,6 +205,17 @@ export default function App() {
       }
       closeEditor()
     }, true)
+  }
+
+  function restoreDemo() {
+    const repository = demoRepository
+    if (!repository || pending || loading) return
+    if (!window.confirm('Восстановить демоданные? Все ваши изменения на демодоске будут удалены.')) return
+    void change(async () => {
+      await repository.reset()
+      reset()
+      setNotice('Демоданные восстановлены.')
+    })
   }
 
   function reset() {
@@ -229,6 +255,13 @@ export default function App() {
           <h1>Моя доска</h1>
         </div>
 
+        {isDemoMode && <div className="demo-controls">
+          <strong>Демо-режим</strong>
+          <span>Данные сохраняются только в вашем браузере.</span>
+          <button type="button" className="button secondary" onClick={restoreDemo} disabled={loading || pending}>Восстановить демоданные</button>
+          <a href="https://github.com/Alex725-2/TaskFlow">Исходный код на GitHub</a>
+        </div>}
+
         <section className="metrics" aria-label="Статистика">
           <div className="metric"><span className="metric-icon purple"><Layers3 size={19} /></span><div><span>Всего задач</span><strong>{tasks.length}</strong></div></div>
           <div className="metric"><span className="metric-icon green"><CircleCheck size={19} /></span><div><span>Выполнено</span><strong>{done}</strong></div></div>
@@ -252,7 +285,7 @@ export default function App() {
 
           {notice && <div className="feedback" role="status">{notice}</div>}
           {loading && <div className="feedback" role="status">Загрузка задач…</div>}
-          {loadError && <div className="feedback error" role="alert">Не удалось загрузить задачи. <button className="button secondary" onClick={() => void load()}>Повторить</button></div>}
+          {loadError && <div className="feedback error" role="alert">{loadError} <button className="button secondary" onClick={() => void load()}>Повторить</button></div>}
           {!loading && !loadError && !filtered.length && (
             <p className="empty-board">{filterActive ? 'Задачи по заданным фильтрам не найдены.' : 'Доска пуста. Создайте первую задачу.'}</p>
           )}
